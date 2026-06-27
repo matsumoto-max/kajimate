@@ -3,6 +3,7 @@ const LEGACY_HISTORY_KEY = "choreTaskCompletionHistory";
 const CURRENT_ASSIGNMENTS_KEY = "currentAssignments";
 const ASSIGNEE_NAMES_KEY = "choreTaskAssigneeNames";
 const HANDICAP_KEY = "choreTaskTodayHandicapSettings";
+const SHARED_STATE_SCHEMA_VERSION = 1;
 
 const ICON_PATHS = {
   hero: "./assets/icons/kajimate-hero.png",
@@ -167,6 +168,7 @@ let assigneeNames = loadAssigneeNames();
 let todayHandicapSettings = loadTodayHandicapSettings();
 let completionHistory = loadCompletionHistory();
 let currentAssignments = loadCurrentAssignments();
+let isApplyingRemoteState = false;
 let previousSignature = "";
 
 function loadAssigneeNames() {
@@ -180,6 +182,7 @@ function loadAssigneeNames() {
 
 function saveAssigneeNames() {
   localStorage.setItem(ASSIGNEE_NAMES_KEY, JSON.stringify(assigneeNames));
+  notifyKajiMateStateChanged("assigneeNames");
 }
 
 function getAssigneeName(assigneeId) {
@@ -204,6 +207,7 @@ function loadTodayHandicapSettings() {
 function saveTodayHandicapSettings() {
   todayHandicapSettings.date = getLocalDateKey();
   localStorage.setItem(HANDICAP_KEY, JSON.stringify(todayHandicapSettings));
+  notifyKajiMateStateChanged("handicapSettings");
 }
 
 function getHandicapMultiplier(handicapType, level) {
@@ -242,6 +246,7 @@ function saveCompletionHistory(history = completionHistory) {
   completionHistory = history;
   localStorage.setItem(COMPLETION_HISTORY_KEY, JSON.stringify(completionHistory));
   localStorage.setItem(LEGACY_HISTORY_KEY, JSON.stringify(completionHistory));
+  notifyKajiMateStateChanged("completionHistory");
 }
 
 function createEmptyAssignments() {
@@ -272,6 +277,7 @@ function loadCurrentAssignments() {
 
 function saveCurrentAssignments(assignments = currentAssignments) {
   localStorage.setItem(CURRENT_ASSIGNMENTS_KEY, JSON.stringify(assignments));
+  notifyKajiMateStateChanged("currentAssignments");
 }
 
 function getTaskDefinitionById(taskId) {
@@ -1042,6 +1048,7 @@ function resetHistory() {
   localStorage.removeItem(CURRENT_ASSIGNMENTS_KEY);
   errorMessage.textContent = "";
   renderAll();
+  notifyKajiMateStateChanged("resetHistory");
 }
 
 
@@ -1096,6 +1103,92 @@ function handleHandicapClick(event) {
   renderHandicapSettings();
   renderAll();
 }
+
+
+function cloneForSharedState(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function getKajiMateStateSnapshot() {
+  return {
+    schemaVersion: SHARED_STATE_SCHEMA_VERSION,
+    currentAssignments: cloneForSharedState(currentAssignments),
+    completionHistory: cloneForSharedState(completionHistory),
+    assigneeNames: cloneForSharedState(assigneeNames),
+    handicapSettings: cloneForSharedState(todayHandicapSettings),
+    appSettings: {
+      difficulty: difficultySelect.value,
+      countA: countASelect.value,
+      countB: countBSelect.value,
+    },
+    exportedAt: new Date().toISOString(),
+  };
+}
+
+function applyKajiMateStateSnapshot(sharedState = {}) {
+  isApplyingRemoteState = true;
+  try {
+    if (sharedState.currentAssignments) {
+      localStorage.setItem(CURRENT_ASSIGNMENTS_KEY, JSON.stringify(sharedState.currentAssignments));
+      currentAssignments = loadCurrentAssignments();
+    }
+
+    if (Array.isArray(sharedState.completionHistory)) {
+      completionHistory = sharedState.completionHistory.map((record) => normalizeHistoryRecord(record));
+      localStorage.setItem(COMPLETION_HISTORY_KEY, JSON.stringify(completionHistory));
+      localStorage.setItem(LEGACY_HISTORY_KEY, JSON.stringify(completionHistory));
+    }
+
+    if (sharedState.assigneeNames && typeof sharedState.assigneeNames === "object") {
+      assigneeNames = { ...defaultAssigneeNames, ...sharedState.assigneeNames };
+      localStorage.setItem(ASSIGNEE_NAMES_KEY, JSON.stringify(assigneeNames));
+    }
+
+    if (sharedState.handicapSettings && typeof sharedState.handicapSettings === "object") {
+      todayHandicapSettings = { date: getLocalDateKey(), A: "none", B: "none", ...sharedState.handicapSettings };
+      localStorage.setItem(HANDICAP_KEY, JSON.stringify(todayHandicapSettings));
+    }
+
+    if (sharedState.appSettings && typeof sharedState.appSettings === "object") {
+      if (sharedState.appSettings.difficulty) difficultySelect.value = sharedState.appSettings.difficulty;
+      if (sharedState.appSettings.countA) countASelect.value = sharedState.appSettings.countA;
+      if (sharedState.appSettings.countB) countBSelect.value = sharedState.appSettings.countB;
+    }
+
+    renderAssigneeNames();
+    renderHandicapSettings();
+    renderAll();
+    window.dispatchEvent(new CustomEvent("kajimate:remoteapplied", { detail: { appliedAt: new Date().toISOString() } }));
+  } finally {
+    isApplyingRemoteState = false;
+  }
+}
+
+function notifyKajiMateStateChanged(reason) {
+  if (isApplyingRemoteState) return;
+  window.dispatchEvent(new CustomEvent("kajimate:statechange", {
+    detail: {
+      reason,
+      state: getKajiMateStateSnapshot(),
+      changedAt: new Date().toISOString(),
+    },
+  }));
+}
+
+window.KajiMate = {
+  getState: getKajiMateStateSnapshot,
+  applyState: applyKajiMateStateSnapshot,
+  notifyStateChanged: notifyKajiMateStateChanged,
+  getShareKeys() {
+    return {
+      currentAssignments: CURRENT_ASSIGNMENTS_KEY,
+      completionHistory: COMPLETION_HISTORY_KEY,
+      legacyCompletionHistory: LEGACY_HISTORY_KEY,
+      assigneeNames: ASSIGNEE_NAMES_KEY,
+      handicapSettings: HANDICAP_KEY,
+    };
+  },
+};
 
 nameAInput.addEventListener("input", () => handleNameLiveInput("A", nameAInput.value));
 nameAInput.addEventListener("change", () => handleNameInput("A", nameAInput.value));

@@ -1,10 +1,11 @@
-const CACHE_NAME = "kajimate-cache-v3";
+const CACHE_NAME = "kajimate-cache-v4";
 
 const ASSETS_TO_CACHE = [
   "./",
   "./index.html",
   "./style.css",
   "./script.js",
+  "./firebase-sync.js",
   "./manifest.json",
   "./assets/icons/kajimate-hero.png",
   "./assets/icons/icon-complete.png",

@@ -105,6 +105,50 @@
       </div>
     </section>
 
+    <section class="share-panel" aria-labelledby="share-title">
+      <div class="section-heading share-heading">
+        <div>
+          <p class="eyebrow">Cloud sharing</p>
+          <h2 id="share-title">共有設定</h2>
+        </div>
+        <span id="share-status-badge" class="share-status-badge is-local">この端末のみ</span>
+      </div>
+      <p id="share-message" class="share-message" aria-live="polite">共有ルームに参加していないため、この端末だけに保存されています。</p>
+
+      <div class="share-actions-grid">
+        <div class="share-box">
+          <h3>共有ルームを作成</h3>
+          <p>今のタスク・履歴・設定を共有ルームの初期データにします。</p>
+          <button id="share-create-button" class="primary-button share-button" type="button">共有ルームを作成</button>
+        </div>
+
+        <div class="share-box">
+          <h3>共有ルームに参加</h3>
+          <div class="share-join-fields">
+            <label for="share-room-id-input">共有ルームID</label>
+            <input id="share-room-id-input" type="text" autocomplete="off" placeholder="kajimate-xxxxxx">
+            <label for="share-invite-code-input">招待コード</label>
+            <input id="share-invite-code-input" type="text" autocomplete="off" placeholder="KJ-XXXX-XXXX">
+          </div>
+          <button id="share-join-button" class="secondary-button share-button" type="button">共有ルームに参加</button>
+        </div>
+      </div>
+
+      <div id="share-current-room" class="share-current-room is-hidden">
+        <div>
+          <p class="share-current-label">現在の共有ルーム</p>
+          <p><strong>共有ルームID：</strong><span id="share-current-room-id">-</span></p>
+          <p><strong>招待コード：</strong><span id="share-current-invite-code">-</span></p>
+          <p class="share-last-sync">最終同期：<span id="share-last-sync">未同期</span></p>
+        </div>
+        <div class="share-current-actions">
+          <button id="share-copy-room-button" class="secondary-button share-small-button" type="button">ルームIDをコピー</button>
+          <button id="share-copy-code-button" class="secondary-button share-small-button" type="button">招待コードをコピー</button>
+          <button id="share-leave-button" class="danger-button share-small-button" type="button">共有を解除</button>
+        </div>
+      </div>
+    </section>
+
     <p id="error-message" class="error-message" role="alert" aria-live="polite"></p>
 
     <section class="custom-task-panel" aria-labelledby="custom-task-title">
@@ -222,5 +266,6 @@
   </main>
 
   <script src="./script.js"></script>
+  <script type="module" src="./firebase-sync.js"></script>
 </body>
 </html>

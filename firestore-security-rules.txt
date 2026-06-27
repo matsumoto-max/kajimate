@@ -1,0 +1,65 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function roomPath(roomId) {
+      return /databases/$(database)/documents/rooms/$(roomId);
+    }
+
+    function memberPath(roomId, uid) {
+      return /databases/$(database)/documents/rooms/$(roomId)/members/$(uid);
+    }
+
+    function isMember(roomId) {
+      return signedIn()
+        && exists(memberPath(roomId, request.auth.uid));
+    }
+
+    function isOwner(roomId) {
+      return isMember(roomId)
+        && get(memberPath(roomId, request.auth.uid)).data.role == "owner";
+    }
+
+    match /rooms/{roomId} {
+      allow create: if signedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.roomId == roomId;
+
+      allow read: if isMember(roomId);
+      allow update, delete: if isOwner(roomId);
+
+      match /members/{uid} {
+        allow create: if signedIn()
+          && uid == request.auth.uid
+          && (
+            (
+              get(roomPath(roomId)).data.createdBy == request.auth.uid
+              && request.resource.data.role == "owner"
+            )
+            ||
+            (
+              request.resource.data.role == "member"
+              && request.resource.data.inviteCode is string
+              && request.resource.data.inviteCode == get(roomPath(roomId)).data.inviteCode
+            )
+          );
+
+        allow read: if isMember(roomId);
+
+        allow update: if signedIn()
+          && uid == request.auth.uid;
+
+        allow delete: if isOwner(roomId)
+          || (signedIn() && uid == request.auth.uid);
+      }
+
+      match /state/{stateId} {
+        allow read, write: if isMember(roomId);
+      }
+    }
+  }
+}
