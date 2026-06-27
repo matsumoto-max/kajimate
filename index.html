@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KajiMate</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="apple-touch-icon" href="./assets/icons/app-icon-192.png">
+  <meta name="theme-color" content="#ffb3a7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="KajiMate">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="app">
+    <section class="hero" aria-labelledby="app-title">
+      <p class="eyebrow">Co-op housework</p>
+      <img src="./assets/icons/kajimate-hero.png" alt="KajiMate" class="app-hero-image">
+      <h1 id="app-title">KajiMate</h1>
+      <p class="lead">ふたりで家事を分担・記録する協力アプリ</p>
+      <p id="team-message" class="team-message" aria-live="polite">できるところから少しずつ進めましょう。</p>
+    </section>
+
+    <section class="controls" aria-label="抽選条件">
+      <div class="field name-field">
+        <label for="name-a">担当者Aの名前</label>
+        <input id="name-a" type="text" autocomplete="off" placeholder="担当者A">
+      </div>
+
+      <div class="field name-field">
+        <label for="name-b">担当者Bの名前</label>
+        <input id="name-b" type="text" autocomplete="off" placeholder="担当者B">
+      </div>
+
+      <div class="handicap-area" aria-labelledby="handicap-title">
+        <div class="handicap-heading">
+          <div>
+            <p class="eyebrow">Mood tuning</p>
+            <h2 id="handicap-title">今日の気分・ハンデ設定</h2>
+          </div>
+          <p class="handicap-help">今日の体調に合わせて、出やすいタスクの難易度を調整できます。</p>
+        </div>
+
+        <div class="handicap-grid">
+          <div class="handicap-person" data-assignee="A">
+            <p id="handicap-label-a" class="handicap-person-title">担当者Aのハンデ</p>
+            <div class="handicap-buttons" role="radiogroup" aria-labelledby="handicap-label-a">
+              <button type="button" class="handicap-button icon-button chip-button" data-assignee="A" data-handicap="none"><img src="./assets/icons/icon-handicap-none.png" alt="" class="button-icon"><span>ハンデなし</span></button>
+              <button type="button" class="handicap-button" data-assignee="A" data-handicap="easy">★ 初級を優先</button>
+              <button type="button" class="handicap-button" data-assignee="A" data-handicap="medium">★★ 中級を優先</button>
+              <button type="button" class="handicap-button" data-assignee="A" data-handicap="hard">★★★ 上級を優先</button>
+            </div>
+          </div>
+
+          <div class="handicap-person" data-assignee="B">
+            <p id="handicap-label-b" class="handicap-person-title">担当者Bのハンデ</p>
+            <div class="handicap-buttons" role="radiogroup" aria-labelledby="handicap-label-b">
+              <button type="button" class="handicap-button icon-button chip-button" data-assignee="B" data-handicap="none"><img src="./assets/icons/icon-handicap-none.png" alt="" class="button-icon"><span>ハンデなし</span></button>
+              <button type="button" class="handicap-button" data-assignee="B" data-handicap="easy">★ 初級を優先</button>
+              <button type="button" class="handicap-button" data-assignee="B" data-handicap="medium">★★ 中級を優先</button>
+              <button type="button" class="handicap-button" data-assignee="B" data-handicap="hard">★★★ 上級を優先</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="difficulty">難易度</label>
+        <select id="difficulty">
+          <option value="all">すべて</option>
+          <option value="★">★ 初級</option>
+          <option value="★★">★★ 中級</option>
+          <option value="★★★">★★★ 上級</option>
+          <option value="★★★★">★★★★ 最上級</option>
+        </select>
+        <p id="team-availability-note" class="team-availability-note" aria-live="polite">★★★★協力タスクは、土日祝日のみ抽選されます。</p>
+      </div>
+
+      <div class="field">
+        <label id="count-a-label" for="count-a">担当者Aのタスク数</label>
+        <select id="count-a">
+          <option value="1">1個</option>
+          <option value="2" selected>2個</option>
+          <option value="3">3個</option>
+          <option value="4">4個</option>
+          <option value="5">5個</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label id="count-b-label" for="count-b">担当者Bのタスク数</label>
+        <select id="count-b">
+          <option value="1">1個</option>
+          <option value="2" selected>2個</option>
+          <option value="3">3個</option>
+          <option value="4">4個</option>
+          <option value="5">5個</option>
+        </select>
+      </div>
+
+      <div class="button-row">
+        <button id="draw-button" class="primary-button" type="button">タスクを決める</button>
+        <button id="redraw-button" class="secondary-button icon-button" type="button"><img src="./assets/icons/icon-reroll.png" alt="" class="button-icon"><span>もう一度決める</span></button>
+      </div>
+    </section>
+
+    <p id="error-message" class="error-message" role="alert" aria-live="polite"></p>
+
+    <section class="custom-task-panel" aria-labelledby="custom-task-title">
+      <div class="section-heading">
+        <p class="eyebrow">Add your task</p>
+        <h2 id="custom-task-title">個別タスクを追加</h2>
+      </div>
+      <div class="custom-task-form">
+        <div class="field">
+          <label for="custom-assignee">担当者</label>
+          <select id="custom-assignee">
+            <option value="A">担当者A</option>
+            <option value="B">担当者B</option>
+          </select>
+        </div>
+        <div class="field custom-task-name-field">
+          <label for="custom-task-name">タスク名</label>
+          <input id="custom-task-name" type="text" maxlength="50" autocomplete="off" placeholder="例：薬局に行く">
+        </div>
+        <div class="field">
+          <label for="custom-task-level">難易度</label>
+          <select id="custom-task-level">
+            <option value="★">★ 初級</option>
+            <option value="★★" selected>★★ 中級</option>
+            <option value="★★★">★★★ 上級</option>
+          </select>
+        </div>
+        <button id="custom-task-add-button" class="secondary-button custom-task-add-button add-task-button icon-button" type="button"><img src="./assets/icons/icon-add.png" alt="" class="button-icon"><span>追加する</span></button>
+      </div>
+      <p id="custom-task-error" class="custom-task-error" role="alert" aria-live="polite"></p>
+    </section>
+
+    <section class="results" aria-label="抽選結果">
+      <article class="person-card">
+        <div class="card-heading">
+          <h2 id="heading-a">担当者A</h2>
+          <span id="summary-a" class="summary">未抽選</span>
+        </div>
+        <ul id="result-a" class="task-list">
+          <li class="empty-state">ボタンを押すと、ここにタスクが表示されます。</li>
+        </ul>
+      </article>
+
+      <article class="person-card">
+        <div class="card-heading">
+          <h2 id="heading-b">担当者B</h2>
+          <span id="summary-b" class="summary">未抽選</span>
+        </div>
+        <ul id="result-b" class="task-list">
+          <li class="empty-state">ボタンを押すと、ここにタスクが表示されます。</li>
+        </ul>
+      </article>
+
+      <article id="team-card" class="person-card team-card is-hidden">
+        <div class="card-heading">
+          <h2>協力タスク</h2>
+          <span id="summary-team" class="summary team-summary">2人で取り組む</span>
+        </div>
+        <ul id="result-team" class="task-list team-task-list">
+          <li class="empty-state">★★★★のタスクが選ばれると、ここに表示されます。</li>
+        </ul>
+      </article>
+    </section>
+
+    <section class="points-panel" aria-labelledby="weekly-points-title">
+      <div class="section-heading">
+        <p class="eyebrow">Team points</p>
+        <h2 id="weekly-points-title">直近7日間の合計ポイント</h2>
+      </div>
+      <div class="points-hero">
+        <div>
+          <span class="points-label">合計</span>
+          <strong id="team-total-points" class="points-number">0点</strong>
+        </div>
+        <div class="points-chip-grid">
+          <span id="team-task-count" class="points-chip">完了：0件</span>
+          <span id="level-count-easy" class="points-chip">★：0件</span>
+          <span id="level-count-medium" class="points-chip">★★：0件</span>
+          <span id="level-count-hard" class="points-chip">★★★：0件</span>
+          <span id="level-count-super" class="points-chip">★★★★：0件</span>
+        </div>
+      </div>
+      <p id="safety-note" class="support-note">負担の大きいタスクが続きすぎないように調整しています。</p>
+    </section>
+
+    <section class="daily-panel" aria-labelledby="daily-points-title">
+      <div class="section-heading">
+        <p class="eyebrow">Daily teamwork</p>
+        <h2 id="daily-points-title">日ごとの協力ポイント</h2>
+      </div>
+      <div id="daily-points-list" class="daily-points-list" aria-live="polite"></div>
+    </section>
+
+    <section class="history-panel" aria-labelledby="history-title">
+      <div class="history-heading">
+        <div>
+          <p class="eyebrow">Today's log</p>
+          <h2 id="history-title">今日の完了履歴</h2>
+        </div>
+      </div>
+      <div id="history-list" class="history-list" aria-live="polite"></div>
+    </section>
+
+    <section class="last-done-panel" aria-labelledby="last-done-title">
+      <div class="section-heading">
+        <p class="eyebrow">Task memory</p>
+        <h2 id="last-done-title">タスク別の最終実施日</h2>
+      </div>
+      <div id="last-done-list" class="last-done-list" aria-live="polite"></div>
+    </section>
+
+    <section class="reset-panel" aria-label="履歴リセット">
+      <button id="reset-history-button" class="danger-button icon-button" type="button"><img src="./assets/icons/icon-reset-history.png" alt="" class="button-icon"><span>履歴をリセット</span></button>
+    </section>
+  </main>
+
+  <script src="./script.js"></script>
+</body>
+</html>
