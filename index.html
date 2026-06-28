@@ -13,7 +13,43 @@
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <main class="app">
+  <section id="modeSelectScreen" class="screen mode-select-screen hidden" aria-labelledby="mode-select-title">
+    <div class="mode-select-card">
+      <img src="./assets/icons/kajimate-hero.png" alt="KajiMate" class="mode-select-image">
+      <p class="eyebrow">KajiMate</p>
+      <h1 id="mode-select-title">使い方を選んでください</h1>
+      <div class="mode-choice-grid">
+        <button id="mode-local-button" class="mode-choice-button" type="button">
+          <strong>一人で記録する</strong>
+          <span>この端末だけに記録します。データはスマホ・ブラウザ内に保存されます。</span>
+        </button>
+        <button id="mode-shared-button" class="mode-choice-button" type="button">
+          <strong>共有ルームへ参加/ログインする</strong>
+          <span>共有ルームIDと招待コードを使って、他の端末とデータを共有します。</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section id="shareLoginScreen" class="screen share-login-screen hidden" aria-labelledby="share-login-title">
+    <div class="mode-select-card share-login-card">
+      <p class="eyebrow">Cloud sharing</p>
+      <h1 id="share-login-title">共有ルームへ参加/ログイン</h1>
+      <p id="share-login-message" class="share-message" aria-live="polite">新しく共有ルームを作るか、共有ルームIDと招待コードで参加してください。</p>
+      <button id="login-create-room-button" class="primary-button login-wide-button" type="button">新しく共有ルームを作成</button>
+      <div class="share-login-divider">または</div>
+      <div class="share-join-fields">
+        <label for="login-room-id-input">共有ルームID</label>
+        <input id="login-room-id-input" type="text" autocomplete="off" placeholder="kajimate-xxxxxx">
+        <label for="login-invite-code-input">招待コード</label>
+        <input id="login-invite-code-input" type="text" autocomplete="off" placeholder="KJ-XXXX-XXXX">
+      </div>
+      <button id="login-join-room-button" class="secondary-button login-wide-button" type="button">共有ルームに参加</button>
+      <button id="login-back-button" class="secondary-button login-back-button" type="button">戻る</button>
+    </div>
+  </section>
+
+  <main id="taskAppScreen" class="app screen task-app-screen hidden">
     <section class="hero" aria-labelledby="app-title">
       <p class="eyebrow">Co-op housework</p>
       <img src="./assets/icons/kajimate-hero.png" alt="KajiMate" class="app-hero-image">
@@ -145,6 +181,7 @@
           <button id="share-copy-room-button" class="secondary-button share-small-button" type="button">ルームIDをコピー</button>
           <button id="share-copy-code-button" class="secondary-button share-small-button" type="button">招待コードをコピー</button>
           <button id="share-leave-button" class="danger-button share-small-button" type="button">共有を解除</button>
+          <button id="share-change-mode-button" class="secondary-button share-small-button" type="button">記録モードを変更</button>
         </div>
       </div>
     </section>

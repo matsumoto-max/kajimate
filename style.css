@@ -1374,3 +1374,117 @@ h2 {
     justify-content: flex-start;
   }
 }
+
+
+.screen {
+  width: min(100%, 960px);
+  margin: 0 auto;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.mode-select-screen,
+.share-login-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+
+.mode-select-card {
+  width: min(100%, 540px);
+  border-radius: 28px;
+  padding: 26px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 2px solid rgba(255, 190, 142, 0.58);
+  box-shadow: 0 20px 48px rgba(92, 84, 74, 0.16);
+  text-align: center;
+}
+
+.mode-select-image {
+  width: min(100%, 300px);
+  height: auto;
+  display: block;
+  margin: 0 auto 10px;
+  object-fit: contain;
+}
+
+.mode-select-card h1 {
+  color: #344052;
+  font-size: clamp(1.7rem, 6vw, 2.6rem);
+  margin: 4px 0 18px;
+}
+
+.mode-choice-grid {
+  display: grid;
+  gap: 14px;
+}
+
+.mode-choice-button {
+  width: 100%;
+  min-height: 96px;
+  border-radius: 22px;
+  padding: 18px;
+  text-align: left;
+  background: linear-gradient(135deg, #fff8dc, #e9fff4);
+  color: #374151;
+  box-shadow: inset 0 0 0 2px rgba(255, 196, 112, 0.62), 0 10px 22px rgba(98, 82, 64, 0.12);
+}
+
+.mode-choice-button strong,
+.mode-choice-button span {
+  display: block;
+}
+
+.mode-choice-button strong {
+  font-size: 1.05rem;
+  margin-bottom: 6px;
+}
+
+.mode-choice-button span {
+  color: #5d6877;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.login-wide-button {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 12px;
+}
+
+.share-login-divider {
+  color: #7b8491;
+  font-size: 0.9rem;
+  font-weight: 800;
+  margin: 16px 0 12px;
+}
+
+.login-back-button {
+  width: 100%;
+  min-height: 42px;
+  margin-top: 12px;
+}
+
+.task-app-screen {
+  display: block;
+}
+
+@media (max-width: 520px) {
+  .mode-select-screen,
+  .share-login-screen {
+    padding: 18px 12px;
+  }
+
+  .mode-select-card {
+    border-radius: 24px;
+    padding: 20px;
+  }
+
+  .mode-choice-button {
+    min-height: 92px;
+    padding: 16px;
+  }
+}

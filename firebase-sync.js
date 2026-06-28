@@ -6,6 +6,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.15.0/firebase-auth.js";
 import {
   doc,
+  getDoc,
   getFirestore,
   onSnapshot,
   serverTimestamp,
@@ -22,6 +23,7 @@ const firebaseConfig = {
   measurementId: "G-PM3S3ETSD7",
 };
 
+const APP_MODE_KEY = "kajimateAppMode";
 const SHARE_MODE_KEY = "kajimateShareMode";
 const ROOM_ID_KEY = "kajimateRoomId";
 const INVITE_CODE_KEY = "kajimateInviteCode";
@@ -37,12 +39,23 @@ let currentUser = null;
 let activeRoomId = localStorage.getItem(ROOM_ID_KEY) || "";
 let activeInviteCode = localStorage.getItem(INVITE_CODE_KEY) || "";
 let unsubscribeRoom = null;
+let authReadyPromise = null;
 let isApplyingRemoteState = false;
-let isFirebaseReady = false;
 let syncTimer = null;
 let lastSyncDate = null;
 
 const elements = {
+  modeSelectScreen: document.getElementById("modeSelectScreen"),
+  shareLoginScreen: document.getElementById("shareLoginScreen"),
+  taskAppScreen: document.getElementById("taskAppScreen"),
+  modeLocalButton: document.getElementById("mode-local-button"),
+  modeSharedButton: document.getElementById("mode-shared-button"),
+  loginCreateButton: document.getElementById("login-create-room-button"),
+  loginRoomInput: document.getElementById("login-room-id-input"),
+  loginInviteInput: document.getElementById("login-invite-code-input"),
+  loginJoinButton: document.getElementById("login-join-room-button"),
+  loginBackButton: document.getElementById("login-back-button"),
+  loginMessage: document.getElementById("share-login-message"),
   statusBadge: document.getElementById("share-status-badge"),
   message: document.getElementById("share-message"),
   createButton: document.getElementById("share-create-button"),
@@ -56,7 +69,36 @@ const elements = {
   copyRoomButton: document.getElementById("share-copy-room-button"),
   copyCodeButton: document.getElementById("share-copy-code-button"),
   leaveButton: document.getElementById("share-leave-button"),
+  changeModeButton: document.getElementById("share-change-mode-button"),
 };
+
+function getAppMode() {
+  return localStorage.getItem(APP_MODE_KEY);
+}
+
+function setAppMode(mode) {
+  localStorage.setItem(APP_MODE_KEY, mode);
+}
+
+function setScreen(visibleScreen) {
+  [elements.modeSelectScreen, elements.shareLoginScreen, elements.taskAppScreen].forEach((screen) => {
+    if (screen) screen.classList.toggle("hidden", screen !== visibleScreen);
+  });
+}
+
+function showModeSelectScreen(message = "") {
+  setScreen(elements.modeSelectScreen);
+  if (message && elements.loginMessage) elements.loginMessage.textContent = message;
+}
+
+function showShareLoginScreen(message = "新しく共有ルームを作るか、共有ルームIDと招待コードで参加してください。") {
+  setScreen(elements.shareLoginScreen);
+  if (elements.loginMessage) elements.loginMessage.textContent = message;
+}
+
+function showTaskScreen() {
+  setScreen(elements.taskAppScreen);
+}
 
 function setStatus(type, text, detail = "") {
   if (elements.statusBadge) {
@@ -64,6 +106,10 @@ function setStatus(type, text, detail = "") {
     elements.statusBadge.textContent = text;
   }
   if (elements.message) elements.message.textContent = detail || text;
+}
+
+function setLoginMessage(message) {
+  if (elements.loginMessage) elements.loginMessage.textContent = message;
 }
 
 function renderCurrentRoom() {
@@ -89,9 +135,10 @@ function normalizeRoomId(value) {
 }
 
 function normalizeInviteCode(value) {
-  return value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/(.{2})(.{4})(.{4})(.{0,4}).*/, (_, a, b, c, d) => {
-    return [a, b, c, d].filter(Boolean).join("-");
-  });
+  const raw = value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (raw.length <= 2) return raw;
+  const withoutPrefix = raw.startsWith("KJ") ? raw.slice(2) : raw;
+  return "KJ-" + [withoutPrefix.slice(0, 4), withoutPrefix.slice(4, 8), withoutPrefix.slice(8, 12)].filter(Boolean).join("-");
 }
 
 function generateRoomId() {
@@ -133,6 +180,7 @@ function getStateRef(roomId) {
 function saveShareKeys(roomId, inviteCode) {
   activeRoomId = roomId;
   activeInviteCode = inviteCode;
+  setAppMode("shared");
   localStorage.setItem(SHARE_MODE_KEY, "true");
   localStorage.setItem(ROOM_ID_KEY, roomId);
   localStorage.setItem(INVITE_CODE_KEY, inviteCode);
@@ -142,9 +190,9 @@ function saveShareKeys(roomId, inviteCode) {
 function clearShareKeys() {
   activeRoomId = "";
   activeInviteCode = "";
-  localStorage.removeItem(SHARE_MODE_KEY);
   localStorage.removeItem(ROOM_ID_KEY);
   localStorage.removeItem(INVITE_CODE_KEY);
+  localStorage.setItem(SHARE_MODE_KEY, "false");
   renderCurrentRoom();
 }
 
@@ -157,29 +205,38 @@ function persistLastKnownState(state) {
   localStorage.setItem(LAST_KNOWN_STATE_KEY, JSON.stringify({ ...state, cachedAt: new Date().toISOString() }));
 }
 
-async function ensureSignedIn() {
-  if (currentUser) return currentUser;
-  setStatus("syncing", "Firebase接続中", "Firebaseに接続しています...");
-  await signInAnonymously(auth);
-  return new Promise((resolve, reject) => {
+function waitForAuthUser() {
+  if (currentUser) return Promise.resolve(currentUser);
+  if (authReadyPromise) return authReadyPromise;
+  authReadyPromise = new Promise((resolve, reject) => {
     const timeout = window.setTimeout(() => reject(new Error("Firebase認証の確認がタイムアウトしました。")), 12000);
     const stop = onAuthStateChanged(auth, (user) => {
       if (!user) return;
       window.clearTimeout(timeout);
-      stop();
       currentUser = user;
+      stop();
       resolve(user);
     }, reject);
+  }).finally(() => {
+    authReadyPromise = null;
   });
+  return authReadyPromise;
+}
+
+async function ensureSignedIn() {
+  if (currentUser) return currentUser;
+  setStatus("syncing", "Firebase接続中", "Firebaseに接続しています...");
+  await signInAnonymously(auth);
+  return waitForAuthUser();
 }
 
 function mapFirebaseError(error) {
   const code = error?.code || "";
   if (code.includes("permission-denied")) {
-    return "Firestoreの権限設定により読み書きできません。Security Rulesと招待コードを確認してください。";
+    return "共有ルームに参加できませんでした。ルームID・招待コード・Firestore Rulesを確認してください。";
   }
   if (code.includes("auth")) {
-    return "Firebase認証に失敗しました。Firebase Authenticationの許可済みドメインに matsumoto-max.github.io が登録されているか確認してください。";
+    return "Firebase認証に失敗しました。匿名認証と承認済みドメインを確認してください。";
   }
   if (code.includes("unavailable") || code.includes("network")) {
     return "通信できません。ネットワーク接続を確認してください。";
@@ -188,20 +245,34 @@ function mapFirebaseError(error) {
 }
 
 function setBusy(isBusy) {
-  [elements.createButton, elements.joinButton, elements.leaveButton].forEach((button) => {
+  [elements.createButton, elements.joinButton, elements.leaveButton, elements.loginCreateButton, elements.loginJoinButton].forEach((button) => {
     if (button) button.disabled = isBusy;
   });
+}
+
+function enterLocalMode() {
+  if (unsubscribeRoom) {
+    unsubscribeRoom();
+    unsubscribeRoom = null;
+  }
+  window.clearTimeout(syncTimer);
+  setAppMode("local");
+  clearShareKeys();
+  showTaskScreen();
+  setStatus("local", "一人で記録", "記録モード：一人で記録。保存先：この端末です。");
 }
 
 async function createRoom() {
   try {
     setBusy(true);
+    setAppMode("shared");
     const user = await ensureSignedIn();
     const roomId = generateRoomId();
     const inviteCode = generateInviteCode();
     const state = getLocalState();
 
     setStatus("syncing", "同期中", "共有ルームを作成しています...");
+    setLoginMessage("共有ルームを作成しています...");
     await setDoc(getRoomRef(roomId), {
       roomId,
       roomName: "KajiMate共有ルーム",
@@ -227,21 +298,26 @@ async function createRoom() {
     });
 
     saveShareKeys(roomId, inviteCode);
+    showTaskScreen();
     connectToRoom(roomId, inviteCode);
     setStatus("shared", "共有中", "共有ルームを作成しました。別端末でルームIDと招待コードを入力してください。");
   } catch (error) {
     console.error(error);
     setStatus("error", "エラー", mapFirebaseError(error));
+    setLoginMessage(mapFirebaseError(error));
+    showShareLoginScreen(mapFirebaseError(error));
   } finally {
     setBusy(false);
   }
 }
 
-async function joinRoom() {
-  const roomId = normalizeRoomId(elements.roomInput?.value || "");
-  const inviteCode = normalizeInviteCode(elements.inviteInput?.value || "");
+async function joinRoom(roomIdInput, inviteCodeInput) {
+  const roomId = normalizeRoomId(roomIdInput ?? elements.roomInput?.value ?? elements.loginRoomInput?.value ?? "");
+  const inviteCode = normalizeInviteCode(inviteCodeInput ?? elements.inviteInput?.value ?? elements.loginInviteInput?.value ?? "");
   if (!roomId || !inviteCode) {
-    setStatus("error", "入力不足", "共有ルームIDと招待コードを入力してください。");
+    const message = "共有ルームIDと招待コードを入力してください。";
+    setStatus("error", "入力不足", message);
+    setLoginMessage(message);
     return;
   }
   const confirmed = window.confirm("共有ルームのデータを読み込みます。この端末だけに保存されている現在のKajiMateデータは、共有ルームの内容で上書きされます。よろしいですか？");
@@ -249,9 +325,13 @@ async function joinRoom() {
 
   try {
     setBusy(true);
+    setAppMode("shared");
     const user = await ensureSignedIn();
     setStatus("syncing", "同期中", "共有ルームに参加しています...");
-    await setDoc(getMemberRef(roomId, user.uid), {
+    setLoginMessage("共有ルームに参加しています...");
+
+    const memberRef = getMemberRef(roomId, user.uid);
+    await setDoc(memberRef, {
       uid: user.uid,
       role: "member",
       inviteCode,
@@ -260,17 +340,35 @@ async function joinRoom() {
       lastSeenAt: serverTimestamp(),
       clientId: getClientId(),
     });
-    await setDoc(getMemberRef(roomId, user.uid), {
+
+    const roomSnap = await getDoc(getRoomRef(roomId));
+    if (!roomSnap.exists()) throw new Error("共有ルームが見つかりません。ルームIDを確認してください。");
+
+    const stateSnap = await getDoc(getStateRef(roomId));
+    if (!stateSnap.exists()) throw new Error("共有ルームの状態データが見つかりません。");
+
+    await setDoc(memberRef, {
       inviteCode: null,
       lastSeenAt: serverTimestamp(),
     }, { merge: true });
 
     saveShareKeys(roomId, inviteCode);
+    isApplyingRemoteState = true;
+    try {
+      window.KajiMate.applyState(stateSnap.data());
+      persistLastKnownState(stateSnap.data());
+    } finally {
+      isApplyingRemoteState = false;
+    }
+    showTaskScreen();
     connectToRoom(roomId, inviteCode);
     setStatus("shared", "共有中", "共有ルームに参加しました。同期を開始します。");
   } catch (error) {
     console.error(error);
-    setStatus("error", "参加できません", mapFirebaseError(error));
+    const message = mapFirebaseError(error);
+    setStatus("error", "参加できません", message);
+    setLoginMessage(message);
+    showShareLoginScreen(message);
   } finally {
     setBusy(false);
   }
@@ -306,13 +404,13 @@ function connectToRoom(roomId, inviteCode) {
 }
 
 function scheduleUpload(reason = "localChange") {
-  if (isApplyingRemoteState || !activeRoomId || !currentUser) return;
+  if (getAppMode() !== "shared" || isApplyingRemoteState || !activeRoomId || !currentUser) return;
   window.clearTimeout(syncTimer);
   syncTimer = window.setTimeout(() => uploadState(reason), SYNC_DEBOUNCE_MS);
 }
 
 async function uploadState(reason = "localChange") {
-  if (isApplyingRemoteState || !activeRoomId || !currentUser) return;
+  if (getAppMode() !== "shared" || isApplyingRemoteState || !activeRoomId || !currentUser) return;
   try {
     setStatus("syncing", "同期中", "変更を共有ルームへ保存しています...");
     const state = getLocalState();
@@ -342,7 +440,22 @@ function leaveRoom() {
   }
   window.clearTimeout(syncTimer);
   clearShareKeys();
-  setStatus("local", "この端末のみ", "共有を解除しました。今後の変更はこの端末だけに保存されます。");
+  localStorage.removeItem(APP_MODE_KEY);
+  showModeSelectScreen();
+  setStatus("local", "この端末のみ", "共有を解除しました。使い方を選び直してください。");
+}
+
+function changeMode() {
+  const confirmed = window.confirm("記録モードを変更しますか？現在のローカルデータはこの端末に残ります。");
+  if (!confirmed) return;
+  if (unsubscribeRoom) {
+    unsubscribeRoom();
+    unsubscribeRoom = null;
+  }
+  window.clearTimeout(syncTimer);
+  clearShareKeys();
+  localStorage.removeItem(APP_MODE_KEY);
+  showModeSelectScreen();
 }
 
 async function copyText(value, successMessage) {
@@ -356,49 +469,109 @@ async function copyText(value, successMessage) {
 }
 
 function bindEvents() {
+  elements.modeLocalButton?.addEventListener("click", enterLocalMode);
+  elements.modeSharedButton?.addEventListener("click", () => {
+    setAppMode("shared");
+    showShareLoginScreen();
+  });
+  elements.loginCreateButton?.addEventListener("click", createRoom);
+  elements.loginJoinButton?.addEventListener("click", () => joinRoom(elements.loginRoomInput?.value, elements.loginInviteInput?.value));
+  elements.loginBackButton?.addEventListener("click", () => {
+    localStorage.removeItem(APP_MODE_KEY);
+    showModeSelectScreen();
+  });
   elements.createButton?.addEventListener("click", createRoom);
-  elements.joinButton?.addEventListener("click", joinRoom);
+  elements.joinButton?.addEventListener("click", () => joinRoom(elements.roomInput?.value, elements.inviteInput?.value));
   elements.leaveButton?.addEventListener("click", leaveRoom);
+  elements.changeModeButton?.addEventListener("click", changeMode);
   elements.copyRoomButton?.addEventListener("click", () => copyText(activeRoomId, "共有ルームIDをコピーしました。"));
   elements.copyCodeButton?.addEventListener("click", () => copyText(activeInviteCode, "招待コードをコピーしました。"));
-  elements.inviteInput?.addEventListener("input", () => {
-    elements.inviteInput.value = normalizeInviteCode(elements.inviteInput.value);
+  [elements.inviteInput, elements.loginInviteInput].forEach((input) => {
+    input?.addEventListener("input", () => {
+      input.value = normalizeInviteCode(input.value);
+    });
   });
   window.addEventListener("kajimate:statechange", (event) => scheduleUpload(event.detail?.reason || "localChange"));
   window.addEventListener("online", () => {
-    if (activeRoomId) {
+    if (getAppMode() === "shared" && activeRoomId) {
       setStatus("syncing", "再接続中", "オンラインに戻りました。同期を再開します...");
       scheduleUpload("online");
     }
   });
   window.addEventListener("offline", () => {
-    if (activeRoomId) setStatus("offline", "オフライン", "オフラインです。ローカル保存は続け、オンライン復帰後に同期します。");
+    if (getAppMode() === "shared" && activeRoomId) setStatus("offline", "オフライン", "オフラインです。ローカル保存は続け、オンライン復帰後に同期します。");
   });
 }
 
-function startFirebase() {
+async function reconnectSharedRoom() {
+  const roomId = localStorage.getItem(ROOM_ID_KEY);
+  const inviteCode = localStorage.getItem(INVITE_CODE_KEY);
+  if (!roomId || !inviteCode) throw new Error("前回の共有ルーム情報が見つかりません。");
+  const user = await ensureSignedIn();
+  const memberSnap = await getDoc(getMemberRef(roomId, user.uid));
+  if (!memberSnap.exists()) {
+    await setDoc(getMemberRef(roomId, user.uid), {
+      uid: user.uid,
+      role: "member",
+      inviteCode,
+      displayName: "再接続端末",
+      joinedAt: serverTimestamp(),
+      lastSeenAt: serverTimestamp(),
+      clientId: getClientId(),
+    });
+  }
+  const stateSnap = await getDoc(getStateRef(roomId));
+  if (!stateSnap.exists()) throw new Error("共有ルームの状態データが見つかりません。");
+  saveShareKeys(roomId, inviteCode);
+  isApplyingRemoteState = true;
+  try {
+    window.KajiMate.applyState(stateSnap.data());
+    persistLastKnownState(stateSnap.data());
+  } finally {
+    isApplyingRemoteState = false;
+  }
+  connectToRoom(roomId, inviteCode);
+}
+
+async function initializeKajiMateApp() {
   bindEvents();
   renderCurrentRoom();
-  setStatus("syncing", "Firebase接続中", "Firebaseに接続しています...");
-  onAuthStateChanged(auth, (user) => {
-    currentUser = user;
-    isFirebaseReady = Boolean(user);
-    if (user) {
-      if (activeRoomId && activeInviteCode) {
-        connectToRoom(activeRoomId, activeInviteCode);
-      } else {
-        setStatus("local", "この端末のみ", "共有ルームに参加していないため、この端末だけに保存されています。");
+  const mode = getAppMode();
+
+  if (!mode) {
+    showModeSelectScreen();
+    return;
+  }
+
+  if (mode === "local") {
+    localStorage.setItem(SHARE_MODE_KEY, "false");
+    showTaskScreen();
+    setStatus("local", "一人で記録", "記録モード：一人で記録。保存先：この端末です。");
+    return;
+  }
+
+  if (mode === "shared") {
+    const roomId = localStorage.getItem(ROOM_ID_KEY);
+    const inviteCode = localStorage.getItem(INVITE_CODE_KEY);
+    if (roomId && inviteCode) {
+      showShareLoginScreen("前回の共有ルームに再接続しています...");
+      try {
+        await reconnectSharedRoom();
+        showTaskScreen();
+        setStatus("shared", "共有中", "前回の共有ルームに再接続しました。");
+      } catch (error) {
+        console.error(error);
+        showShareLoginScreen("前回の共有ルームに再接続できませんでした。ルームIDと招待コードを確認してください。");
+        setStatus("error", "再接続エラー", mapFirebaseError(error));
       }
+      return;
     }
-  });
-  signInAnonymously(auth).catch((error) => {
-    console.error(error);
-    setStatus("error", "認証エラー", mapFirebaseError(error));
-  });
+    showShareLoginScreen();
+  }
 }
 
 if (window.KajiMate) {
-  startFirebase();
+  initializeKajiMateApp();
 } else {
   setStatus("error", "初期化エラー", "KajiMate本体の読み込み後にFirebase同期を読み込んでください。");
 }

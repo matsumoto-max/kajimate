@@ -14,6 +14,10 @@ service cloud.firestore {
       return /databases/$(database)/documents/rooms/$(roomId)/members/$(uid);
     }
 
+    function roomExists(roomId) {
+      return exists(roomPath(roomId));
+    }
+
     function isMember(roomId) {
       return signedIn()
         && exists(memberPath(roomId, request.auth.uid));
@@ -27,7 +31,8 @@ service cloud.firestore {
     match /rooms/{roomId} {
       allow create: if signedIn()
         && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.roomId == roomId;
+        && request.resource.data.roomId == roomId
+        && request.resource.data.inviteCode is string;
 
       allow read: if isMember(roomId);
       allow update, delete: if isOwner(roomId);
@@ -35,6 +40,7 @@ service cloud.firestore {
       match /members/{uid} {
         allow create: if signedIn()
           && uid == request.auth.uid
+          && roomExists(roomId)
           && (
             (
               get(roomPath(roomId)).data.createdBy == request.auth.uid
@@ -51,7 +57,8 @@ service cloud.firestore {
         allow read: if isMember(roomId);
 
         allow update: if signedIn()
-          && uid == request.auth.uid;
+          && uid == request.auth.uid
+          && isMember(roomId);
 
         allow delete: if isOwner(roomId)
           || (signedIn() && uid == request.auth.uid);
